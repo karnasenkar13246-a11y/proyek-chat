@@ -1,0 +1,94 @@
+<!DOCTYPE html>
+<html>
+<head>
+    <title>Grup Chat Lengkap</title>
+    <style>
+        body { font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif; margin: 20px; background-color: #f4f4f9; }
+        #chat-container { max-width: 700px; margin: 30px auto; border: 1px solid #ddd; box-shadow: 0 0 10px rgba(0,0,0,0.1); }
+        #messages { list-style-type: none; margin: 0; padding: 10px; border-bottom: 1px solid #ddd; height: 400px; overflow-y: scroll; }
+        #messages li { padding: 8px 12px; margin-bottom: 5px; }
+        #messages li.status { font-style: italic; color: #888; text-align: center; }
+        #messages li:not(.status) { background: #e5efff; border-radius: 10px; width: fit-content; }
+        #form { display: flex; padding: 10px; background-color: #fff; }
+        #input { flex-grow: 1; padding: 10px; border: 1px solid #ccc; border-radius: 5px; }
+        #form button { padding: 10px 20px; margin-left: 10px; border: none; background: #007bff; color: white; border-radius: 5px; cursor: pointer; }
+        #typing_status { padding: 0 10px 5px; font-style: italic; color: #888; height: 1.2em; }
+        h1 { text-align: center; }
+    </style>
+</head>
+<body>
+    <div id="chat-container">
+        <h1>Grup Chat Lengkap</h1>
+        <ul id="messages"></ul>
+        <p id="typing_status"></p>
+        <form id="form" action="">
+            <input id="input" autocomplete="off" placeholder="Ketik pesan..." /><button>Kirim</button>
+        </form>
+    </div>
+
+    <!-- Memuat pustaka Socket.IO client -->
+    <script src="https://cdn.socket.io/4.7.2/socket.io.min.js"></script>
+    <script>
+        // Menghubungkan ke server Socket.IO
+        var socket = io();
+
+        // Meminta nama pengguna saat halaman dimuat
+        var username = prompt("Selamat datang! Silakan masukkan nama Anda:");
+        if (!username) {
+            username = "Anonim-" + Math.floor(Math.random() * 1000); // Nama default jika kosong
+        }
+
+        // Mengirim event 'user_join' ke server setelah mendapat nama
+        socket.emit('user_join', { 'user': username });
+
+        // Mengambil referensi elemen HTML
+        var messages = document.getElementById('messages');
+        var form = document.getElementById('form');
+        var input = document.getElementById('input');
+        var typingStatus = document.getElementById('typing_status');
+        var typingTimer;
+
+        // Event listener untuk mengirim pesan saat form disubmit
+        form.addEventListener('submit', function(e) {
+            e.preventDefault(); // Mencegah halaman reload
+            if (input.value) {
+                // Mengirim pesan ke server dengan nama pengguna dan teks pesan
+                socket.emit('message', { 'user': username, 'text': input.value });
+                input.value = ''; // Mengosongkan input field
+            }
+        });
+
+        // Event listener saat pengguna mengetik di input
+        input.addEventListener('input', function() {
+            socket.emit('typing', { 'user': username });
+        });
+
+        // Event listener untuk MENERIMA pesan chat dari server
+        socket.on('message', function(data) {
+            var item = document.createElement('li');
+            item.textContent = data.user + ': ' + data.text;
+            messages.appendChild(item);
+            messages.scrollTop = messages.scrollHeight; // Auto-scroll
+        });
+
+        // Event listener untuk pesan status (bergabung/keluar)
+        socket.on('status', function(data) {
+            var item = document.createElement('li');
+            item.classList.add('status'); // Menambah class untuk styling
+            item.textContent = data.msg;
+            messages.appendChild(item);
+            messages.scrollTop = messages.scrollHeight; // Auto-scroll
+        });
+
+        // Event listener untuk MENERIMA status pengetikan dari server
+        socket.on('typing', function(data) {
+            typingStatus.textContent = data.user + ' sedang mengetik...';
+            // Hapus pesan setelah 2 detik
+            clearTimeout(typingTimer);
+            typingTimer = setTimeout(() => {
+                typingStatus.textContent = '';
+            }, 2000); // 2000 milidetik = 2 detik
+        });
+    </script>
+</body>
+</html>
